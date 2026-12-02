@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/icon-128.png" width="96" height="96" alt="cutuca icon: a hand poking a chat bubble"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/lucasaraujonrt/cutuca/main/assets/icon-128.png" width="96" height="96" alt="cutuca icon: a hand poking a chat bubble"></p>
 
 # cutuca
 
@@ -6,7 +6,7 @@ cutuca decides, per recipient, whether a nudge goes out, when, and through which
 You describe a nudge as a ladder of channels (push first, WhatsApp ten minutes later if the recipient still has not done the thing), and the engine applies consent, opt-out, send windows, daily caps and a holdout group before each send.
 It has no scheduler and no storage of its own: your job runner calls it, and all state lives behind a `Store` interface you implement.
 
-Status: v0, not published to npm. No runtime dependencies. Node 20 or later.
+Status: v0. No runtime dependencies. Node 20 or later.
 
 ## Quick start
 
