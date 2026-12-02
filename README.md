@@ -8,6 +8,10 @@ It has no scheduler and no storage of its own: your job runner calls it, and all
 
 Status: v0. No runtime dependencies. Node 20 or later.
 
+## For AI agents
+
+`llms.txt` is a single-file guide written for coding agents: the four calls, the configuration, how to write an adapter and a `Store` (with the SQL shape of each atomic method), the order of the rules, and the mistakes to avoid. It ships in the package, so an agent can read `node_modules/cutuca/llms.txt` without network access. Point your agent at it before asking for an integration.
+
 ## Quick start
 
 This is `examples/quickstart.js`. Run it with `pnpm build && pnpm example`.

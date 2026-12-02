@@ -21,7 +21,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "llms.txt"
   ],
   "engines": {
     "node": ">=20"
@@ -40,7 +41,9 @@
     "push",
     "quiet-hours",
     "opt-out",
-    "holdout"
+    "holdout",
+    "llms-txt",
+    "ai-agents"
   ],
   "devDependencies": {
     "@types/node": "^22.0.0",

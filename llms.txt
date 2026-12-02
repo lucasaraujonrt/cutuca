@@ -1,0 +1,135 @@
+# cutuca
+
+> Guide for AI coding agents integrating cutuca. It ships inside the npm package at `node_modules/cutuca/llms.txt`. Everything here is checked against the code; the full contract with comments is in `node_modules/cutuca/dist/types.d.ts`.
+
+cutuca decides, per recipient, whether a nudge (a reminder message) goes out, when, and through which channel. It does not send, schedule or persist anything: the host supplies channel adapters, calls `runDue` on a timer, and implements `Store`.
+
+- Install: `npm i cutuca`. CommonJS, typed, no runtime dependencies, Node 20+.
+- Import: `const { createCutuca, MemoryStore, createFakeChannel, decide } = require('cutuca')` or the same names with `import`.
+- All durations (`delay`, `wait`, `claimTimeoutMs`, `retryDelayMs`) are milliseconds. All instants are `Date`.
+
+## Minimal working program
+
+```js
+const { createCutuca, MemoryStore, createFakeChannel } = require('cutuca');
+
+async function main() {
+  const push = createFakeChannel();
+  const kit = createCutuca({
+    store: new MemoryStore(),
+    defaultTimeZone: 'America/Sao_Paulo',
+    channels: { push: { adapter: push } },
+    nudges: [{ id: 'welcome', steps: [{ channel: 'push' }], isDone: async () => false }],
+  });
+  const result = await kit.trigger('welcome', { id: 'user-1' }, { name: 'Ana' });
+  const entries = await kit.runDue();
+  console.log(result.status, entries.map((e) => e.type), push.sent.length);
+}
+main();
+```
+
+It prints `scheduled [ 'sent' ] 1`.
+
+## The four calls
+
+| Call | When the host calls it | Returns |
+| --- | --- | --- |
+| `kit.trigger(nudgeId, recipient, payload?, { delay?, dedupeKey? })` | When the event happens (signup, cart abandoned) | `{ status: 'scheduled', stepId }`, `{ status: 'holdout' }` or `{ status: 'duplicate' }` |
+| `kit.runDue(now?)` | Every minute or so, from a cron job or queue worker | The `LogEntry[]` written by this run |
+| `kit.handleInbound(channel, recipientId, text)` | From the inbound-message webhook | `{ kind: 'opt-out' \| 'reply', reply }`; the host sends `reply` |
+| `kit.recordConsent(recipientId, channel, granted)` | When the user opts in or withdraws | nothing |
+
+`recipient` is `{ id: string, timeZone?: string }` with an IANA timezone. `payload` is any JSON object; it is handed to the adapter unchanged.
+
+## Configuration
+
+```ts
+createCutuca({
+  store,                       // required: your Store, or new MemoryStore() in tests
+  channels: {
+    whatsapp: {
+      adapter,                 // required: { send(message): Promise<SendResult> }
+      requiresConsent: true,   // skip unless recordConsent(..., true) was called
+      dailyCap: 1,             // per recipient, per local day, across all nudges
+      window: { start: '09:00', end: '20:00' }, // local time; start must be before end
+    },
+  },
+  nudges: [{
+    id: 'welcome',
+    steps: [{ channel: 'push' }, { channel: 'whatsapp', wait: 600000 }], // tried in order
+    isDone: async (recipient, payload) => false, // true cancels the rest of the ladder
+    holdoutPercent: 50,        // optional control group, never sent to
+  }],
+  defaultTimeZone: 'UTC',      // used when recipient.timeZone is missing or invalid
+  stopKeywords: ['SAIR', 'STOP'],
+  optOutReply: '...', defaultReply: '...',
+  clock: () => new Date(),     // inject in tests
+});
+```
+
+## Writing a channel adapter
+
+```ts
+const whatsapp = {
+  async send(message) {
+    // message: { nudgeId, channel, recipient, payload, stepIndex, reservationKey }
+    try {
+      const res = await provider.send(lookupPhone(message.recipient.id), message.payload);
+      if (res.accepted) return { status: 'sent', providerId: res.id };
+      return { status: 'refused', reason: res.error }; // provider said no: nothing was delivered
+    } catch (error) {
+      return { status: 'unknown', reason: String(error) }; // timeout: it may have been delivered
+    }
+  },
+};
+```
+
+- Return `refused` only when the provider definitely delivered nothing. The step's reservation is released.
+- Return `unknown` (or throw) on timeouts and network errors. The step is never sent again.
+- Never retry inside the adapter after a timeout. That is how duplicates happen.
+- `reservationKey` is unique per step; pass it as the provider's idempotency key when it has one.
+
+## Writing a Store
+
+Implement the `Store` interface from `dist/types.d.ts`. `dist/memory-store.js` is a complete reference. Four methods carry the delivery guarantees and must be atomic:
+
+| Method | Contract | SQL shape |
+| --- | --- | --- |
+| `insertStep(step)` | Insert; return false if `step.id` exists | `INSERT ... ON CONFLICT (id) DO NOTHING`, return rowCount = 1 |
+| `claimDue(now, { limit, claimId, staleBefore })` | Move due `pending` steps, and `processing` steps claimed before `staleBefore`, to `processing`; set `claimId`, `claimedAt = now`, `claims + 1`; return them. One caller per step | `UPDATE ... WHERE id IN (SELECT id ... FOR UPDATE SKIP LOCKED LIMIT n) RETURNING *` |
+| `finishStep(id, claimId, { status, dueAt? })` | Apply only while `status = 'processing'` and `claimId` matches; clear the claim; set `claims = 0` when the new status is `pending`; return whether it applied | `UPDATE ... WHERE id = $1 AND status = 'processing' AND claim_id = $2` |
+| `reserve(key, at)` | Unique insert; return false if the key exists | `INSERT ... ON CONFLICT (key) DO NOTHING` |
+
+The rest are plain reads and writes: `release(key)` deletes a reservation, `cancelPending(recipientId, channel)` sets that recipient's `pending` steps on the channel to `skipped` and returns them, `getContactState` returns `{ consent, optedOut }` (both false when there is no row), `setConsent`, `setOptOut`, `appendLog` (insert only), and `countSends(recipientId, channel, from, to)` counts log entries of type `sent` or `unknown` with `from <= at < to`.
+
+Store `step.recipient` and `step.payload` as JSON, and return `Date` objects for `dueAt` and `claimedAt`.
+
+## What happens before every send
+
+Rules are applied in this order; the first match wins.
+
+1. `isDone` returns true: step and remaining ladder cancelled. Log `cancelled-done`.
+2. Recipient opted out of the channel: step skipped, ladder moves on. Log `skipped-opted-out`.
+3. Channel requires consent and none is recorded: skipped, ladder moves on. Log `skipped-no-consent`.
+4. Outside the send window in the recipient's timezone: deferred to the next opening. Log `deferred`.
+5. Daily cap reached for the recipient's local day: deferred to the next local day. Log `deferred`.
+6. Otherwise: reserve the step, call the adapter, log `sent`, `refused` or `unknown`, then schedule the next step after its `wait`.
+
+Other log types: `holdout` (written once at `trigger`), `opted-out` (stop keyword received), `check-failed` (`isDone` threw; the step is retried after `retryDelayMs`).
+
+## Mistakes to avoid
+
+- Do not call `trigger` and expect a send. Nothing happens until `runDue` runs.
+- Do not pass a phone number to `handleInbound`. Map the sender to your recipient id first.
+- Do not expect a second `trigger` for the same nudge and recipient to schedule again. It returns `duplicate` unless `dedupeKey` differs (for example the order id or the month).
+- Do not use `MemoryStore` in production. It loses everything on restart and is not shared between processes.
+- Do not set `claimTimeoutMs` (default 5 minutes) below the time one `runDue` call can take. A step still in flight when it expires is logged `unknown` by the next run.
+- Do not use windows that cross midnight (`22:00` to `06:00`). `createCutuca` throws.
+- Do not expect `recordConsent(..., true)` to undo an opt-out. Opt-outs are permanent through this API.
+- Do not make escalation depend on "message opened". The only signal is `isDone`.
+
+## Testing a host integration
+
+Use `new MemoryStore()`, `createFakeChannel()` and an injected `clock`. `fake.sent` lists every message; `fake.respondWith({ status: 'refused', reason: 'x' })` changes the answer; `store.entries()` returns the log and `store.allSteps()` the steps. Call `kit.runDue(new Date(...))` with explicit instants instead of waiting.
+
+To preview a rule without the engine, call the pure function: `decide({ now, timeZone, done, optedOut, requiresConsent, hasConsent, window, dailyCap, sentToday })` returns `{ action: 'send' }`, `{ action: 'cancel', reason }`, `{ action: 'skip', reason }` or `{ action: 'defer', reason, until }`.
