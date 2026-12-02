@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon-128.png" width="96" height="96" alt="cutuca icon: a hand poking a chat bubble"></p>
+
 # cutuca
 
 cutuca decides, per recipient, whether a nudge goes out, when, and through which channel.
