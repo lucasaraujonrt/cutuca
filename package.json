@@ -1,6 +1,6 @@
 {
   "name": "cutuca",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Storage-driven engine that decides whether, when and through which channel a nudge goes out",
   "license": "MIT",
   "author": "Lucas Araujo",
@@ -29,7 +29,6 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "prepare": "tsc -p tsconfig.build.json",
     "prepublishOnly": "pnpm build && pnpm test",
     "test": "vitest run",
     "test:watch": "vitest",
