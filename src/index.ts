@@ -1,4 +1,4 @@
-export { createNudgeKit } from './engine';
+export { createCutuca } from './engine';
 export { decide } from './decide';
 export type { Decision, DecisionInput } from './decide';
 export { MemoryStore } from './memory-store';

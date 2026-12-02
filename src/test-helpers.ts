@@ -1,7 +1,7 @@
-import { createNudgeKit } from './engine';
+import { createCutuca } from './engine';
 import { createFakeChannel } from './fake-channel';
 import { MemoryStore } from './memory-store';
-import type { ChannelConfig, NudgeDefinition, NudgeKitConfig, Recipient, Store } from './types';
+import type { ChannelConfig, NudgeDefinition, CutucaConfig, Recipient, Store } from './types';
 
 export const MINUTE = 60_000;
 /** 12:00 in America/Sao_Paulo (UTC-3, no DST). */
@@ -12,7 +12,7 @@ interface Overrides {
   start?: string;
   whatsapp?: Partial<ChannelConfig>;
   nudge?: Partial<NudgeDefinition>;
-  config?: Partial<NudgeKitConfig>;
+  config?: Partial<CutucaConfig>;
   wrapStore?: (store: MemoryStore) => Store;
 }
 
@@ -24,7 +24,7 @@ export function setup(overrides: Overrides = {}) {
   const outcome = { done: false };
   let now = new Date(overrides.start ?? NOON_SP);
 
-  const kit = createNudgeKit({
+  const kit = createCutuca({
     store: overrides.wrapStore ? overrides.wrapStore(store) : store,
     clock: () => now,
     defaultTimeZone: 'America/Sao_Paulo',

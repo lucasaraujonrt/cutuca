@@ -161,7 +161,7 @@ export interface Store {
   countSends(recipientId: string, channel: string, from: Date, to: Date): Promise<number>;
 }
 
-export interface NudgeKitConfig {
+export interface CutucaConfig {
   store: Store;
   channels: Record<string, ChannelConfig>;
   nudges: NudgeDefinition[];
@@ -192,7 +192,7 @@ export type TriggerResult = { status: 'scheduled'; stepId: string } | { status: 
 
 export type InboundResult = { kind: 'opt-out'; reply: string } | { kind: 'reply'; reply: string };
 
-export interface NudgeKit {
+export interface Cutuca {
   trigger(nudgeId: string, recipient: Recipient, payload?: Payload, options?: TriggerOptions): Promise<TriggerResult>;
   /** Processes every step due at `now` and returns the log entries it wrote. */
   runDue(now?: Date): Promise<LogEntry[]>;

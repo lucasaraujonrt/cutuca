@@ -1,6 +1,6 @@
-# nudgekit
+# cutuca
 
-nudgekit decides, per recipient, whether a nudge goes out, when, and through which channel.
+cutuca decides, per recipient, whether a nudge goes out, when, and through which channel.
 You describe a nudge as a ladder of channels (push first, WhatsApp ten minutes later if the recipient still has not done the thing), and the engine applies consent, opt-out, send windows, daily caps and a holdout group before each send.
 It has no scheduler and no storage of its own: your job runner calls it, and all state lives behind a `Store` interface you implement.
 
@@ -11,13 +11,13 @@ Status: v0, not published to npm. No runtime dependencies. Node 20 or later.
 This is `examples/quickstart.js`. Run it with `pnpm build && pnpm example`.
 
 ```js
-const { createNudgeKit, MemoryStore, createFakeChannel } = require('nudgekit');
+const { createCutuca, MemoryStore, createFakeChannel } = require('cutuca');
 
 async function main() {
   let now = new Date('2026-12-02T22:55:00Z'); // 19:55 in Sao Paulo
   const done = new Set();
   const window = { start: '09:00', end: '20:00' };
-  const kit = createNudgeKit({
+  const kit = createCutuca({
     store: new MemoryStore(),
     clock: () => now,
     channels: {
@@ -60,7 +60,7 @@ Output:
 ## API
 
 ```ts
-const kit = createNudgeKit(config);
+const kit = createCutuca(config);
 
 kit.trigger(nudgeId, recipient, payload?, { delay?, dedupeKey? }); // records the first pending step
 kit.runDue(now?);                                  // processes due steps, returns the log entries written

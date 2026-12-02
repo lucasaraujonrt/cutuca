@@ -1,10 +1,10 @@
-const { createNudgeKit, MemoryStore, createFakeChannel } = require('nudgekit');
+const { createCutuca, MemoryStore, createFakeChannel } = require('cutuca');
 
 async function main() {
   let now = new Date('2026-12-02T22:55:00Z'); // 19:55 in Sao Paulo
   const done = new Set();
   const window = { start: '09:00', end: '20:00' };
-  const kit = createNudgeKit({
+  const kit = createCutuca({
     store: new MemoryStore(),
     clock: () => now,
     channels: {

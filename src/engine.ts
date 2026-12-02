@@ -7,8 +7,8 @@ import type {
   LogEntry,
   LogType,
   NudgeDefinition,
-  NudgeKit,
-  NudgeKitConfig,
+  Cutuca,
+  CutucaConfig,
   Payload,
   Recipient,
   SendResult,
@@ -21,20 +21,20 @@ import type {
 const CLAIM_BATCH = 100;
 const MAX_BATCHES = 1000;
 
-function validate(config: NudgeKitConfig, defaultTimeZone: string): Map<string, NudgeDefinition> {
-  if (!isValidTimeZone(defaultTimeZone)) throw new Error(`nudgekit: invalid defaultTimeZone "${defaultTimeZone}"`);
+function validate(config: CutucaConfig, defaultTimeZone: string): Map<string, NudgeDefinition> {
+  if (!isValidTimeZone(defaultTimeZone)) throw new Error(`cutuca: invalid defaultTimeZone "${defaultTimeZone}"`);
   for (const channel of Object.values(config.channels)) {
     if (channel.window) assertWindow(channel.window);
   }
   const nudges = new Map<string, NudgeDefinition>();
   for (const nudge of config.nudges) {
-    if (nudges.has(nudge.id)) throw new Error(`nudgekit: duplicate nudge "${nudge.id}"`);
-    if (nudge.steps.length === 0) throw new Error(`nudgekit: nudge "${nudge.id}" has no steps`);
+    if (nudges.has(nudge.id)) throw new Error(`cutuca: duplicate nudge "${nudge.id}"`);
+    if (nudge.steps.length === 0) throw new Error(`cutuca: nudge "${nudge.id}" has no steps`);
     const holdout = nudge.holdoutPercent ?? 0;
-    if (holdout < 0 || holdout > 100) throw new Error(`nudgekit: holdoutPercent of "${nudge.id}" must be 0-100`);
+    if (holdout < 0 || holdout > 100) throw new Error(`cutuca: holdoutPercent of "${nudge.id}" must be 0-100`);
     for (const step of nudge.steps) {
       if (!config.channels[step.channel]) {
-        throw new Error(`nudgekit: nudge "${nudge.id}" uses unknown channel "${step.channel}"`);
+        throw new Error(`cutuca: nudge "${nudge.id}" uses unknown channel "${step.channel}"`);
       }
       if (step.window) assertWindow(step.window);
     }
@@ -43,7 +43,7 @@ function validate(config: NudgeKitConfig, defaultTimeZone: string): Map<string, 
   return nudges;
 }
 
-export function createNudgeKit(config: NudgeKitConfig): NudgeKit {
+export function createCutuca(config: CutucaConfig): Cutuca {
   const { store, channels } = config;
   const defaultTimeZone = config.defaultTimeZone ?? 'UTC';
   const nudges = validate(config, defaultTimeZone);
@@ -201,7 +201,7 @@ export function createNudgeKit(config: NudgeKitConfig): NudgeKit {
   ): Promise<TriggerResult> {
     const nudge = nudges.get(nudgeId);
     const first = nudge?.steps[0];
-    if (!nudge || !first) throw new Error(`nudgekit: unknown nudge "${nudgeId}"`);
+    if (!nudge || !first) throw new Error(`cutuca: unknown nudge "${nudgeId}"`);
     const now = clock();
     const dedupeKey = options.dedupeKey ?? '';
 

@@ -69,13 +69,13 @@ function utcFromLocal(year: number, month: number, day: number, minutes: number,
 
 export function parseClock(value: string): number {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
-  if (!match) throw new Error(`nudgekit: invalid time "${value}", expected "HH:MM"`);
+  if (!match) throw new Error(`cutuca: invalid time "${value}", expected "HH:MM"`);
   return Number(match[1]) * 60 + Number(match[2]);
 }
 
 export function assertWindow(window: SendWindow): void {
   if (parseClock(window.start) >= parseClock(window.end)) {
-    throw new Error(`nudgekit: window start ${window.start} must be before end ${window.end}`);
+    throw new Error(`cutuca: window start ${window.start} must be before end ${window.end}`);
   }
 }
 
